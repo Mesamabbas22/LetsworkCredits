@@ -1,27 +1,28 @@
-# Credits (Letswork auto check-in)
+# Credits
 
-Android app: co-working credits tracker. Letswork ki "Checked In" / "Checked Out"
-notification aate hi check-in aur check-out khud save ho jata hai.
+A small Android app I built for my own personal use to track my co-working space credits.
+It reads the check-in / check-out notifications from my co-working app and logs each visit
+automatically, so I can see how many credits I've used.
 
-## APK banana
+This is a personal project. It is not affiliated with, endorsed by, or connected to any company.
 
-**GitHub se (computer ki zaroorat nahi):** is folder ko apne GitHub repo me push karein.
-Actions tab me "Build APK" khud chalega (3-5 minute). Phir repo ke **Releases → latest**
-se `Credits.apk` phone par download karein.
+## Building the APK
 
-**Android Studio se:** folder open karein → Build → Build APK(s).
-APK: `app/build/outputs/apk/debug/app-debug.apk`
+**With GitHub Actions:** every push runs the "Build APK" workflow (about 1-3 minutes).
+The APK is published under **Releases → latest** as `Credits.apk`.
 
-## Phone par (sirf pehli dafa)
+**With Android Studio:** open the folder → Build → Build APK(s).
+Output: `app/build/outputs/apk/debug/app-debug.apk`
 
-1. APK install karein ("Install unknown apps" ki ijazat maange to de dein).
-2. App kholein → setup me "Get started".
-3. "Allow notification access" dabayein → list me **Credits** on karein.
+## First-time setup on the phone
 
-Bas. Iske baad Letswork me check-in / check-out karte hi app me save ho jayega.
+1. Install the APK (allow "Install unknown apps" if asked).
+2. Open the app and tap "Get started".
+3. Tap "Allow notification access" and turn on **Credits** in the list.
+
+After that, check-ins and check-outs are saved automatically.
 
 ## Files
 
-- `app/src/main/assets/index.html` — poori app ka UI aur logic
-- `LetsworkListener.java` — Letswork ki notifications parhta hai
-- `MainActivity.java` — WebView + data save (phone ke andar)
+- `app/src/main/assets/index.html` — app UI and logic
+- `app/src/main/java/` — notification listener, WebView host and on-device data storage
