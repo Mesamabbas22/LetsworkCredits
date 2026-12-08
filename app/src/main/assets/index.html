@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Co-working Credits</title>
+<meta name="claude:search" content="A personal co-working credits tracker for phone, styled like a modern wallet app. You keep a credit balance, add venues with a credit cost each, check in once per day at a venue, and weekly streak bonuses are added automatically. Blue gradient balance card with a progress ring, venue tiles, a week streak strip, history, and a bottom tab bar. Like a gym pass or punch card tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a modern pocket wallet app, friendly, quick, thumb-first
+   IDEA: a digital co-working pass card that drains as you check in
+   PICTURE: cobalt-to-sky balance card with a ring of remaining credits
+   COLOUR+TYPE: cobalt dominant, sky support, coral accent on cool grey; Plus Jakarta Sans
+   LAYOUT: one 520px column, tabbed views, fixed bottom tab bar */
+:root{color-scheme:light dark;--bg:light-dark(#f3f5fa,#0a0d16);--card:light-dark(#ffffff,#131827);--ink:light-dark(#0f1424,#eef1fb);--mute:light-dark(#687089,#97a0bd);--line:light-dark(#e6e9f2,#232a3e);--blue:#2f4bff;--sky:#1c9bff;--coral:#ff5a5f;--soft:light-dark(#eef1ff,#1a2140);--plus:light-dark(#2f4bff,#93a5ff);--minus:light-dark(#e2404a,#ff8a8e);--shadow:light-dark(0 1px 2px rgba(15,20,36,.04),0 0 0 transparent)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{margin:0;line-height:1.1;letter-spacing:-.01em}
+button,input{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.wrap{max-width:520px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;justify-content:space-between;align-items:center;padding:calc(16px + env(safe-area-inset-top)) 0 14px}
+.top h1{font-size:22px;font-weight:800}
+.top small{display:block;color:var(--mute);font-size:13px;font-weight:500}
+.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--blue),var(--sky));display:grid;place-items:center;flex:none}
+.hero{position:relative;overflow:hidden;border-radius:28px;padding:22px;color:#fff;background:linear-gradient(140deg,#2f4bff 0%,#2a6bff 55%,#1c9bff 100%);box-shadow:0 22px 40px -22px rgba(47,75,255,.75)}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.09)}
+.hero::before{width:220px;height:220px;right:-70px;top:-90px}
+.hero::after{width:140px;height:140px;right:40px;bottom:-80px}
+.hrow{position:relative;display:flex;gap:20px;align-items:center}
+.ring{--p:0;flex:none;width:128px;height:128px;border-radius:50%;background:conic-gradient(#fff calc(var(--p)*1%),rgba(255,255,255,.2) 0);display:grid;place-items:center;transition:--p .6s}
+.ring>div{width:104px;height:104px;border-radius:50%;background:#2c5cff;display:grid;place-items:center;text-align:center;align-content:center}
+.ring b{font-size:clamp(34px,10vw,42px);font-weight:800;line-height:1}
+.ring span{font-size:12px;opacity:.8}
+.htxt small{display:block;font-size:13px;opacity:.85;font-weight:500}
+.htxt .lbl{font-size:24px;font-weight:800;margin:2px 0 6px}
+.htxt .neg{color:#ffd2d3}
+.chips3{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px}
+.chips3 div{background:rgba(255,255,255,.14);border-radius:14px;padding:9px 10px}
+.chips3 small{display:block;font-size:12px;opacity:.85}
+.chips3 b{font-size:18px;font-weight:700}
+.mode{background:#fff1f1;color:#8f1c22;font-size:13px;padding:8px 12px;border-radius:12px;margin-top:12px}
+@media(max-width:350px){.hrow{flex-direction:column;align-items:flex-start}}
+</style>
+<div class="wrap">
+  <header class="top">
+    <div><h1 id="ttl">Credits</h1><small id="today"></small></div>
+    <div class="logo" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M7 15h4"/></svg></div>
+  </header>
+  <div class="mode" id="mode" hidden>Offline mode: data is saved only in this browser.</div>
+  <p id="loading" style="color:var(--mute)">Loading…</p>
+</div>
+
+<style>
+main{padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+.view[hidden]{display:none}
+.card{background:var(--card);border-radius:24px;padding:18px;margin-top:14px;box-shadow:var(--shadow);border:1px solid light-dark(transparent,var(--line))}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.ch h2{font-size:18px;font-weight:700}
+.mute{color:var(--mute);font-size:14px}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pill{min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;font-size:14px;font-weight:600;color:var(--mute)}
+.pill.on{background:var(--ink);border-color:var(--ink);color:var(--card)}
+.dwrap{position:relative}
+.dwrap input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{position:relative;display:flex;gap:10px;align-items:center;text-align:left;min-height:72px;padding:12px;border-radius:18px;border:2px solid var(--line);background:var(--card);transition:border-color .15s,transform .15s}
+.tile:active{transform:scale(.98)}
+.tile.on{border-color:var(--blue);background:var(--soft)}
+.tile b{display:block;font-weight:700;font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.tile span{font-size:13px;color:var(--mute)}
+.tile .tick{position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:50%;background:var(--blue);display:none;place-items:center}
+.tile.on .tick{display:grid}
+.av{flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:15px}
+.cta{width:100%;min-height:56px;margin-top:14px;border:0;border-radius:18px;color:#fff;font-weight:700;font-size:17px;background:linear-gradient(135deg,var(--blue),var(--sky));box-shadow:0 12px 24px -14px rgba(47,75,255,.9)}
+.cta:disabled{background:var(--line);color:var(--mute);box-shadow:none;cursor:default}
+.done{display:flex;gap:14px;align-items:center;padding:16px;border-radius:18px;background:var(--soft)}
+.done b{display:block}
+.lnk{border:0;background:transparent;color:var(--minus);font-weight:600;font-size:14px;padding:12px 0 0;min-height:44px}
+</style>
+<main class="wrap" id="app" hidden>
+
+  <section class="view" id="v-home">
+    <div id="access"></div>
+    <div class="hero">
+      <div class="hrow">
+        <div class="ring" id="ring"><div><b id="left">–</b><span id="of"></span></div></div>
+        <div class="htxt"><small>Remaining credits</small><div class="lbl" id="lbl">–</div><small id="sub"></small></div>
+      </div>
+      <div class="chips3" id="chips"></div>
+    </div>
+
+    <section class="card">
+      <div class="ch"><h2>Check in</h2>
+        <div class="pills" id="dpills"></div>
+      </div>
+      <div id="ciBody"></div>
+    </section>
+
+<style>
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.day{text-align:center;font-size:12px;color:var(--mute);font-weight:600}
+.day i{display:grid;place-items:center;margin:6px auto 0;width:min(40px,100%);aspect-ratio:1;border-radius:13px;background:var(--bg);font-style:normal;font-size:14px;color:var(--ink);font-weight:700;border:2px solid transparent}
+.day.on i{background:linear-gradient(135deg,var(--blue),var(--sky));color:#fff}
+.day.t i{border-color:var(--coral)}
+.prog{height:10px;border-radius:5px;background:var(--bg);overflow:hidden;margin:16px 0 10px}
+.prog span{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#ff8a5c,var(--coral));transition:width .5s}
+.badges{display:flex;gap:8px;flex-wrap:wrap}
+.badge{font-size:13px;font-weight:600;padding:6px 11px;border-radius:999px;background:var(--soft);color:var(--plus);white-space:nowrap}
+.badge.c{background:light-dark(#fff0f0,#2b1a22);color:var(--minus)}
+</style>
+    <section class="card">
+      <div class="ch"><h2>Weekly streak</h2><span class="mute" id="wk"></span></div>
+      <div id="streak"></div>
+    </section>
+  </section>
+
+<style>
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.list li:first-child{border-top:0}
+.list .grow{flex:1}
+.list .grow b{display:block;font-weight:600;font-size:15px;overflow-wrap:anywhere}
+.amt{font-weight:700;white-space:nowrap;text-align:right}
+.amt.p{color:var(--plus)}.amt.m{color:var(--minus)}
+.ic{flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:var(--soft)}
+.del{min-height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--mute);font-size:13px;font-weight:600}
+.del.arm{border-color:var(--coral);color:var(--minus);background:light-dark(#fff0f0,#2b1a22)}
+.end{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+label.f{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:5px}
+.in{width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.in:focus{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px light-dark(rgba(47,75,255,.15),rgba(47,75,255,.35))}
+.frow{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.btn{min-height:48px;padding:0 20px;border:0;border-radius:14px;background:var(--ink);color:var(--card);font-weight:700}
+</style>
+  <section class="view" id="v-hist" hidden>
+    <section class="card">
+      <div class="ch"><h2>Add or remove credits</h2></div>
+      <form id="aform" class="frow">
+        <div style="flex:1 1 90px"><label class="f" for="aamt">Credits</label><input class="in" type="number" id="aamt" step="1" placeholder="+10 or −5" required></div>
+        <div style="flex:2 1 160px"><label class="f" for="anote">Note</label><input class="in" type="text" id="anote" placeholder="e.g. New plan"></div>
+        <button class="btn" style="flex:1 1 90px">Save</button>
+      </form>
+    </section>
+    <section class="card">
+      <div class="ch"><h2>History</h2><span class="mute" id="hcount"></span></div>
+      <ul class="list" id="hist"></ul>
+    </section>
+  </section>
+
+<style>
+.step{display:flex;align-items:center;gap:4px;background:var(--bg);border-radius:12px;padding:3px}
+.step button{width:34px;height:34px;border:0;border-radius:10px;background:var(--card);font-weight:700;font-size:18px;line-height:1}
+.step b{min-width:26px;text-align:center}
+</style>
+  <section class="view" id="v-venues" hidden>
+    <section class="card">
+      <div class="ch"><h2>Your venues</h2><span class="mute">Credits per check-in</span></div>
+      <ul class="list" id="venues"></ul>
+    </section>
+    <section class="card">
+      <div class="ch"><h2>Add venue</h2></div>
+      <form id="vform" class="frow">
+        <div style="flex:2 1 170px"><label class="f" for="vname">Name</label><input class="in" type="text" id="vname" placeholder="Venue name" required></div>
+        <div style="flex:1 1 80px"><label class="f" for="vcost">Credits</label><input class="in" type="number" id="vcost" min="0" step="1" value="2" required></div>
+        <button class="btn" style="flex:1 1 90px">Add</button>
+      </form>
+    </section>
+  </section>
+
+<style>
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}
+code{background:var(--soft);color:var(--plus);padding:3px 7px;border-radius:7px;overflow-wrap:anywhere;font-size:13px}
+.lk{display:flex;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.ghost{min-height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:transparent;font-weight:600;font-size:14px;flex:none}
+.wide{width:100%}
+</style>
+  <section class="view" id="v-set" hidden>
+    <section class="card">
+      <div class="ch"><h2>Plan &amp; streak</h2></div>
+      <form id="sform">
+        <div class="grid2">
+          <div><label class="f" for="s_open">Starting credits</label><input class="in" type="number" id="s_open" step="1"></div>
+          <div><label class="f" for="s_days">Days per week</label><input class="in" type="number" id="s_days" min="1" max="7"></div>
+          <div><label class="f" for="s_wb">Weekly bonus</label><input class="in" type="number" id="s_wb" min="0"></div>
+          <div><label class="f" for="s_cy">Big bonus every Nth week</label><input class="in" type="number" id="s_cy" min="1"></div>
+          <div><label class="f" for="s_cb">Big bonus credits</label><input class="in" type="number" id="s_cb" min="0"></div>
+          <div><label class="f" for="s_prev">Existing streak weeks</label><input class="in" type="number" id="s_prev" min="0"></div>
+        </div>
+        <p class="mute" style="margin:0 0 14px">Weeks run Monday to Sunday. Reach the required check-in days and the bonus is added automatically. Every Nth week gives the big bonus, then the cycle restarts. An incomplete week resets the streak to 0.</p>
+        <button class="btn wide">Save settings</button>
+      </form>
+    </section>
+    <section class="card">
+      <div class="ch"><h2>Auto check-in from Letswork</h2></div>
+      <div id="lwnative" class="mute" style="margin-bottom:12px"></div>
+      <div id="lwweb">
+      <p class="mute" style="margin-top:0">Your phone's automation (MacroDroid) opens this app with the Letswork notification text after <code>#lw-</code>. The app reads it: "checked in" logs today's check-in at the venue named in the text, "checked out" saves the check-out time. If Letswork writes a venue name differently, add that name under Venues.</p>
+      <div id="lwlast" class="mute" style="margin-bottom:14px"></div>
+      <p class="mute" style="margin:0 0 8px">Single-venue links (for Wi-Fi triggers):</p>
+      <label class="f" for="base">This app's link</label>
+      <div class="frow"><input class="in" type="url" id="base" placeholder="https://claude.ai/artifact/..." style="flex:1 1 200px"><button class="btn" id="baseSave" type="button">Save</button></div>
+      <div id="links" style="margin-top:12px"></div>
+      </div>
+    </section>
+  </section>
+</main>
+
+<section class="wrap" id="setup" hidden style="padding-bottom:40px">
+  <div class="hero" style="margin-bottom:4px"><div class="htxt" style="position:relative"><small>Welcome</small><div class="lbl">Set up your pass</div><small>These values are prefilled. Check them and save.</small></div></div>
+  <form id="setupForm" class="card">
+    <label class="f" for="u_open">Total plan credits</label>
+    <input class="in" type="number" id="u_open" value="25" step="1" style="margin-bottom:14px">
+    <div class="grid2">
+      <div><label class="f" for="u_v1">Venue 1</label><input class="in" type="text" id="u_v1" value="Shahrah-e-Quaideen"></div>
+      <div><label class="f" for="u_c1">Credits</label><input class="in" type="number" id="u_c1" value="3" min="0"></div>
+      <div><label class="f" for="u_v2">Venue 2</label><input class="in" type="text" id="u_v2" value="Work Hall"></div>
+      <div><label class="f" for="u_c2">Credits</label><input class="in" type="number" id="u_c2" value="2" min="0"></div>
+    </div>
+    <label style="display:flex;gap:10px;align-items:flex-start;margin-bottom:16px;font-size:14px"><input type="checkbox" id="u_seed" checked style="width:22px;height:22px;flex:none;accent-color:var(--blue)"> Add past check-ins: 7 Dec 2026 Shahrah-e-Quaideen, 8 Dec 2026 Work Hall</label>
+    <button class="cta" style="margin-top:0">Get started</button>
+  </form>
+</section>
+
+<style>
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:5;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:light-dark(rgba(255,255,255,.88),rgba(19,24,39,.9));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+.nav div{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.nav button{border:0;background:transparent;min-height:54px;border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--mute)}
+.nav button.on{color:var(--blue);background:var(--soft)}
+:root[data-theme=dark] .nav button.on{color:#a9b6ff}
+.nav svg{width:22px;height:22px}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;background:var(--ink);color:var(--card);padding:12px 18px;border-radius:16px;max-width:calc(100vw - 32px);font-weight:600;font-size:15px;transition:transform .25s,opacity .25s;z-index:9;pointer-events:none;box-shadow:0 12px 30px -10px rgba(0,0,0,.4)}
+.toast.on{transform:translate(-50%,0);opacity:1}
+</style>
+<nav class="nav" id="nav" hidden><div>
+  <button data-act="tab" data-t="home" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>Home</button>
+  <button data-act="tab" data-t="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>History</button>
+  <button data-act="tab" data-t="venues"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0119 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Venues</button>
+  <button data-act="tab" data-t="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Settings</button>
+</div></nav>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>ymd(new Date());
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const weekStart=s=>{const d=parse(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'venue';
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const WD=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const fmt=s=>{const d=parse(s);return `${DN[d.getDay()]}, ${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`};
+const num=(v,d=0)=>{const n=Number(v);return Number.isFinite(n)?n:d};
+const cr=n=>`${n} credit${Math.abs(n)===1?'':'s'}`;
+const hm=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
+const mins=t=>{const[h,m]=String(t).split(':').map(Number);return h*60+m};
+const dur=(a,b)=>{if(!a||!b)return'';let d=mins(b)-mins(a);if(d<0)d+=1440;return `${Math.floor(d/60)}h ${d%60}m`};
+const RX_OUT=/check(ed|ing)?-?out(-|$)/,RX_IN=/check(ed|ing)?-?in(-|$)/,RX_SKIP=/remind|forget|don-?t|still|soon|expir|will-be/;
+const keys=v=>[slug(v.name),...String(v.lw||'').split(',').map(x=>x.trim()).filter(Boolean).map(slug)];
+const matchVenue=t=>set.venues.map(v=>({v,k:keys(v).filter(k=>t.includes(k)).sort((a,b)=>b.length-a.length)[0]})).filter(x=>x.k).sort((a,b)=>b.k.length-a.k.length).map(x=>x.v)[0];
+const COLS=['#2f4bff','#ff5a5f','#0ea5a4','#f59e0b','#7c5cff','#1c9bff','#e8558f'];
+const col=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))>>>0;return COLS[h%COLS.length]};
+const ini=s=>String(s).split(/[\s-]+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('')||'?';
+const av=(name,sz=40)=>`<span class="av" style="background:${col(name)};width:${sz}px;height:${sz}px">${esc(ini(name))}</span>`;
+const TICK='<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.2l2.3 2.3L9.5 3.8" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON={b:'<svg width="20" height="20" viewBox="0 0 24 24" fill="#f59e0b" aria-hidden="true"><path d="M12 2.8l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.1 6.4 20l1.1-6.2L3 9.4l6.2-.9z"/></svg>',
+  ap:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="color:var(--plus)" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  am:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="color:var(--minus)" aria-hidden="true"><path d="M5 12h14"/></svg>',
+  o:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--plus)" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/></svg>'};
+const TITLES={home:'Credits',hist:'History',venues:'Venues',set:'Settings'};
+
+let set=null,log=[],store=null,loaded=false,selVenue=null,armed=null,busy=false,hashDone=false,tab='home',cdate=today();
+const LS='cw-credits-v1';
+
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),3000)}
+function saveLocal(){const j=JSON.stringify({set,log});if(store&&store.native){window.Android.save(j);return}try{localStorage.setItem(LS,j)}catch(e){}}
+const NATIVE=!!(window.Android&&window.Android.takeEvents);
+async function setSettings(s){set=s;if(store.db)await store.sRef.set(s);else saveLocal()}
+async function putLog(e){const i=log.findIndex(x=>x.id===e.id);if(i>=0)log[i]=e;else log.push(e);if(store.db)await store.lCol.doc(e.id).set(e);else saveLocal()}
+async function delLog(id){log=log.filter(x=>x.id!==id);if(store.db)await store.lCol.doc(id).delete();else saveLocal()}
+async function run(fn){if(busy)return;busy=true;try{await fn()}catch(err){toast('Could not save: '+((err&&err.message)||err))}finally{busy=false;render()}}
+
+function streakInfo(){
+  const cs=log.filter(e=>e.type==='c');const by={};
+  cs.forEach(e=>{const w=weekStart(e.date);(by[w]=by[w]||[]).push(e.date)});
+  const cur=weekStart(today()),need=Math.max(1,num(set.days,5)),cyc=Math.max(1,num(set.cycle,4));
+  const exp={};let streak=num(set.prevWeeks),before=streak;
+  const weeks=Object.keys(by).sort();
+  if(weeks.length){
+    let w=weeks[0]<cur?weeks[0]:cur;const end=weeks[weeks.length-1]>cur?weeks[weeks.length-1]:cur;
+    while(w<=end){
+      if(w===cur)before=streak;
+      const ds=(by[w]||[]).slice().sort();
+      if(ds.length>=need){streak++;exp['b-'+w]={id:'b-'+w,type:'b',date:ds[need-1],week:w,n:streak,amount:streak%cyc===0?num(set.cycleBonus):num(set.weekBonus)}}
+      else if(w<cur)streak=0;
+      w=addDays(w,7);
+    }
+  }
+  return{exp,cur,need,cyc,before,count:(by[cur]||[]).length};
+}
+async function reconcile(){
+  const{exp}=streakInfo();
+  for(const e of log.filter(x=>x.type==='b'&&!exp[x.id]))await delLog(e.id);
+  for(const k in exp){const o=log.find(x=>x.id===k),n=exp[k];if(!o||o.amount!==n.amount||o.n!==n.n||o.date!==n.date)await putLog(n)}
+  return exp;
+}
+async function checkin(date,vid,time){
+  if(log.some(e=>e.id==='c-'+date)){toast('Already checked in on this day');return}
+  const v=set.venues.find(x=>x.id===vid);if(!v)return;
+  const had=new Set(log.filter(e=>e.type==='b').map(e=>e.id));
+  await putLog({id:'c-'+date,type:'c',date,venueId:v.id,venueName:v.name,cost:num(v.cost),inAt:time!==undefined?time:(date===today()?hm():'')});
+  const exp=await reconcile();
+  const nb=Object.values(exp).find(b=>!had.has(b.id));
+  toast(nb?`Checked in. Week complete: +${cr(nb.amount)} bonus!`:`Checked in at ${v.name} · −${cr(num(v.cost))}`);
+}
+async function checkout(date=today(),o=hm()){
+  const ex=log.find(e=>e.id==='c-'+date);
+  if(!ex){toast('No check-in on '+fmt(date)+' to check out from');return}
+  await putLog({...ex,outAt:o});
+  toast(`Checked out at ${o}${ex.inAt?' · '+dur(ex.inAt,o):''}`);
+}
+function totals(){
+  let b=0,a=0,u=0;
+  for(const e of log){if(e.type==='b')b+=num(e.amount);else if(e.type==='a')a+=num(e.amount);else if(e.type==='c')u+=num(e.cost)}
+  const got=num(set.opening)+b+a;return{got,used:u,left:got-u,b};
+}
+function arm(key){armed=key;render();setTimeout(()=>{if(armed===key){armed=null;render()}},3500)}
+
+function render(){
+  if(!loaded)return;
+  $('#loading').hidden=true;
+  $('#setup').hidden=!!set;$('#app').hidden=!set;$('#nav').hidden=!set;
+  $('#ttl').textContent=set?TITLES[tab]:'Welcome';
+  if(!set)return;
+  for(const k in TITLES)$('#v-'+k).hidden=k!==tab;
+  const acc=NATIVE&&window.Android.hasAccess();
+  $('#access').innerHTML=NATIVE&&!acc?`<section class="card" style="border:2px solid var(--blue)"><div class="ch" style="margin-bottom:6px"><h2>Turn on auto check-in</h2></div><p class="mute" style="margin:0 0 4px">One time only: allow <b>Credits</b> to read notifications. Then every Letswork check-in and check-out is saved here automatically.</p><button class="cta" data-act="access">Allow notification access</button></section>`:'';
+  if(NATIVE){$('#lwweb').hidden=true;$('#lwnative').innerHTML=acc?'<b style="color:var(--plus)">Auto check-in is ON.</b> Letswork "Checked In" and "Checked Out" notifications are saved automatically.':'<b style="color:var(--minus)">Auto check-in is OFF.</b> <button class="ghost" data-act="access" style="margin-top:8px">Allow notification access</button>'}
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+
+  const t=totals(),pct=t.got>0?Math.max(0,Math.min(100,t.left/t.got*100)):0;
+  $('#ring').style.setProperty('--p',pct.toFixed(1));
+  $('#left').textContent=t.left;$('#of').textContent=`of ${t.got}`;
+  $('#lbl').textContent=cr(t.left);$('#lbl').classList.toggle('neg',t.left<0);
+  $('#sub').textContent=t.left<0?'You are over your credits':`${Math.round(pct)}% of your credits left`;
+  $('#chips').innerHTML=`<div><small>Total</small><b>${t.got}</b></div><div><small>Used</small><b>${t.used}</b></div><div><small>Bonus</small><b>+${t.b}</b></div>`;
+
+  // date pills
+  const td=today(),yd=addDays(td,-1);
+  if(cdate>td)cdate=td;
+  const other=cdate!==td&&cdate!==yd;
+  $('#dpills').innerHTML=`<button class="pill${cdate===td?' on':''}" data-act="day" data-d="${td}">Today</button><button class="pill${cdate===yd?' on':''}" data-act="day" data-d="${yd}">Yesterday</button>
+    <span class="dwrap"><span class="pill${other?' on':''}" style="display:inline-flex;align-items:center">${other?esc(parse(cdate).getDate()+' '+MON[parse(cdate).getMonth()]):'Pick date'}</span><input type="date" id="cdate" max="${td}" value="${cdate}" aria-label="Pick a date"></span>`;
+
+  const ex=log.find(e=>e.id==='c-'+cdate);let h='';
+  if(ex){
+    const tm=ex.inAt?`In ${esc(ex.inAt)}${ex.outAt?` · Out ${esc(ex.outAt)} · ${dur(ex.inAt,ex.outAt)}`:''}`:(ex.outAt?`Out ${esc(ex.outAt)}`:'');
+    h=`<div class="done">${av(ex.venueName,46)}<div style="flex:1"><b>Checked in at ${esc(ex.venueName)}</b><span class="mute">${esc(fmt(cdate))} · −${cr(num(ex.cost))}${tm?'<br>'+tm:''}</span></div></div>
+      ${cdate===td&&!ex.outAt?`<button class="cta" data-act="out" style="background:var(--ink);color:var(--card);box-shadow:none">Check out now</button>`:''}
+      <button class="lnk" data-act="undo" data-id="${esc(ex.id)}">${armed==='u'+ex.id?'Tap again to remove':'Mistake? Remove this check-in'}</button>`;
+  }else if(!set.venues.length){
+    h=`<p class="mute">Add a venue first.</p><button class="cta" data-act="tab" data-t="venues">Add a venue</button>`;
+  }else{
+    if(!set.venues.some(v=>v.id===selVenue))selVenue=set.venues.length===1?set.venues[0].id:null;
+    h=`<div class="tiles">${set.venues.map(v=>`<button class="tile${v.id===selVenue?' on':''}" data-act="pick" data-id="${esc(v.id)}" aria-pressed="${v.id===selVenue}">${av(v.name)}<span style="min-width:0"><b>${esc(v.name)}</b><span>${cr(num(v.cost))}</span></span><span class="tick">${TICK}</span></button>`).join('')}</div>`;
+    const sv=set.venues.find(v=>v.id===selVenue);
+    h+=`<button class="cta" data-act="checkin" ${sv?'':'disabled'}>${sv?`Check in · −${cr(num(sv.cost))}`:'Select a venue'}</button>`;
+  }
+  $('#ciBody').innerHTML=h;
+
+  // streak
+  const s=streakInfo(),pos=(s.before%s.cyc)+1,next=pos===s.cyc?num(set.cycleBonus):num(set.weekBonus),done=s.count>=s.need;
+  const days=Array.from({length:7},(_,i)=>addDays(s.cur,i));
+  $('#wk').textContent=`${Math.min(s.count,7)} / ${s.need} days`;
+  $('#streak').innerHTML=`<div class="week">${days.map((x,i)=>{const e=log.find(l=>l.id==='c-'+x);return `<div class="day${e?' on':''}${x===td?' t':''}" title="${e?esc(e.venueName):''}">${WD[i]}<i>${parse(x).getDate()}</i></div>`}).join('')}</div>
+    <div class="prog"><span style="width:${Math.min(100,s.count/s.need*100)}%"></span></div>
+    <p style="margin:0 0 12px;font-weight:600">${done?`Week complete! +${cr(next)} bonus added.`:`${s.need-s.count} more day${s.need-s.count===1?'':'s'} to earn +${cr(next)}.`}</p>
+    <div class="badges"><span class="badge">Week ${pos} of ${s.cyc}</span><span class="badge c">Streak: ${s.before} week${s.before===1?'':'s'}</span><span class="badge">Next bonus +${next}</span></div>`;
+
+  // history
+  if(tab==='hist'){
+    const ord={c:0,b:1,a:2};
+    const rows=log.slice().sort((x,y)=>x.date<y.date?1:x.date>y.date?-1:(ord[y.type]-ord[x.type])||(String(y.id)<String(x.id)?-1:1));
+    $('#hcount').textContent=`${rows.length+1} entries`;
+    $('#hist').innerHTML=rows.map(e=>{
+      let icn,lab,amt,cls;
+      if(e.type==='c'){icn=av(e.venueName);lab=esc(e.venueName);amt='−'+num(e.cost);cls='m'}
+      else if(e.type==='b'){icn=`<span class="ic">${ICON.b}</span>`;lab=`Streak bonus · week ${((num(e.n)-1)%s.cyc)+1} of ${s.cyc}`;amt='+'+num(e.amount);cls='p'}
+      else{const n=num(e.amount);icn=`<span class="ic">${n<0?ICON.am:ICON.ap}</span>`;lab=esc(e.note||(n<0?'Credits removed':'Credits added'));amt=(n<0?'−':'+')+Math.abs(n);cls=n<0?'m':'p'}
+      const del=e.type!=='b'?`<button class="del${armed==='h'+e.id?' arm':''}" data-act="hdel" data-id="${esc(e.id)}">${armed==='h'+e.id?'Sure?':'Remove'}</button>`:'';
+      const tms=e.type==='c'&&(e.inAt||e.outAt)?` · ${esc(e.inAt||'?')}${e.outAt?'–'+esc(e.outAt):''}`:'';
+      return `<li>${icn}<div class="grow"><b>${lab}</b><span class="mute">${esc(fmt(e.date))}${tms}</span></div><div class="end"><span class="amt ${cls}">${amt}</span>${del}</div></li>`;
+    }).join('')+`<li><span class="ic">${ICON.o}</span><div class="grow"><b>Starting credits</b><span class="mute">Plan</span></div><span class="amt p">+${num(set.opening)}</span></li>`;
+  }
+
+  // venues
+  if(tab==='venues'){
+    $('#venues').innerHTML=set.venues.length?set.venues.map(v=>`<li>${av(v.name)}<div class="grow"><b>${esc(v.name)}</b><span class="mute">${log.filter(e=>e.type==='c'&&e.venueId===v.id).length} check-ins</span>
+        <input class="in" style="min-height:38px;margin-top:6px;font-size:14px;padding:6px 10px" data-vlw="${esc(v.id)}" value="${esc(v.lw||'')}" placeholder="Name in Letswork (optional)" aria-label="Name in Letswork for ${esc(v.name)}"></div>
+      <div class="end"><div class="step"><button data-act="vstep" data-id="${esc(v.id)}" data-d="-1" aria-label="Fewer credits">−</button><b>${num(v.cost)}</b><button data-act="vstep" data-id="${esc(v.id)}" data-d="1" aria-label="More credits">+</button></div>
+      <button class="del${armed==='v'+v.id?' arm':''}" data-act="vdel" data-id="${esc(v.id)}">${armed==='v'+v.id?'Sure?':'Remove'}</button></div></li>`).join(''):'<li><span class="mute">No venues yet.</span></li>';
+  }
+
+  // links
+  if(tab==='set'){
+    $('#lwlast').innerHTML=set.lastLw?`<b style="color:var(--ink)">Last Letswork notification</b> (${esc(set.lastLw.at)}):<br><code>${esc(set.lastLw.t)}</code>`:'No Letswork notification received yet.';
+    const base=set.baseUrl||'';
+    $('#links').innerHTML=set.venues.map(v=>{const code='#checkin-'+slug(v.name),full=base?base.replace(/#.*$/,'')+code:code;
+      return `<div class="lk">${av(v.name,34)}<div style="flex:1"><b style="font-size:14px">${esc(v.name)}</b><br><code>${esc(full)}</code></div><button class="ghost" data-act="copy" data-text="${esc(full)}">Copy</button></div>`}).join('');
+  }
+}
+
+function fillSettings(){
+  if(!set)return;
+  $('#s_open').value=num(set.opening);$('#s_days').value=num(set.days,5);$('#s_wb').value=num(set.weekBonus,10);
+  $('#s_cy').value=num(set.cycle,4);$('#s_cb').value=num(set.cycleBonus,20);$('#s_prev').value=num(set.prevWeeks);
+  $('#base').value=set.baseUrl||'';
+}
+function handleHash(){
+  let h='';try{h=decodeURIComponent(location.hash.slice(1))}catch(e){h=location.hash.slice(1)}
+  if(!set)return;
+  const isIn=h.startsWith('checkin-'),isLw=/^lw-/i.test(h);
+  if(!isIn&&!isLw)return;
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  tab='home';cdate=today();
+  if(isIn){
+    const v=set.venues.find(x=>slug(x.name)===h.slice(8));
+    if(!v){toast('Venue not found: '+h.slice(8));render();return}
+    run(()=>checkin(today(),v.id));return;
+  }
+  const t=slug(h.slice(3)).slice(0,200);
+  run(async()=>{
+    await setSettings({...set,lastLw:{t,at:fmt(today())+' '+hm()}});
+    if(RX_SKIP.test(t)){toast('Letswork reminder saved (no change)');return}
+    if(RX_OUT.test(t))return checkout();
+    if(RX_IN.test(t)){
+      const v=matchVenue(t);
+      if(v)return checkin(today(),v.id);
+      selVenue=null;toast('Letswork check-in detected. Select your venue.');return;
+    }
+    toast('Letswork notification saved (not a check-in or check-out)');
+  });
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const act=b.dataset.act,id=b.dataset.id;
+  if(act==='tab'){tab=b.dataset.t;armed=null;if(tab==='set')fillSettings();render();scrollTo({top:0})}
+  else if(act==='day'){cdate=b.dataset.d;armed=null;render()}
+  else if(act==='pick'){selVenue=id;render()}
+  else if(act==='out'){run(()=>checkout())}
+  else if(act==='access'){window.Android.openAccess()}
+  else if(act==='checkin'){if(selVenue)run(()=>checkin(cdate,selVenue))}
+  else if(act==='undo'){if(armed!=='u'+id)return arm('u'+id);armed=null;run(async()=>{await delLog(id);await reconcile();toast('Check-in removed')})}
+  else if(act==='hdel'){if(armed!=='h'+id)return arm('h'+id);armed=null;run(async()=>{await delLog(id);await reconcile()})}
+  else if(act==='vdel'){if(armed!=='v'+id)return arm('v'+id);armed=null;run(()=>setSettings({...set,venues:set.venues.filter(v=>v.id!==id)}))}
+  else if(act==='vstep'){const d=num(b.dataset.d);run(()=>setSettings({...set,venues:set.venues.map(v=>v.id===id?{...v,cost:Math.max(0,num(v.cost)+d)}:v)}))}
+  else if(act==='copy'){navigator.clipboard.writeText(b.dataset.text).then(()=>toast('Copied'),()=>toast('Copy failed. Select the text and copy it.'))}
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='cdate'&&e.target.value){cdate=e.target.value;armed=null;render()}
+  const id=e.target.dataset&&e.target.dataset.vlw;
+  if(id!==undefined){const val=e.target.value.trim();run(async()=>{await setSettings({...set,venues:set.venues.map(v=>v.id===id?{...v,lw:val}:v)});toast('Letswork name saved')})}
+});
+$('#vform').addEventListener('submit',e=>{e.preventDefault();const n=$('#vname').value.trim();if(!n)return;
+  if(set.venues.some(v=>slug(v.name)===slug(n))){toast('This venue already exists');return}
+  const v={id:'v'+Date.now(),name:n,cost:Math.max(0,num($('#vcost').value))};
+  run(async()=>{await setSettings({...set,venues:[...set.venues,v]});$('#vname').value='';toast('Venue added')})});
+$('#aform').addEventListener('submit',e=>{e.preventDefault();const n=Math.round(num($('#aamt').value));if(!n)return;
+  run(async()=>{await putLog({id:'a-'+Date.now(),type:'a',date:today(),amount:n,note:$('#anote').value.trim()});$('#aamt').value='';$('#anote').value='';toast(`${n>0?'+':'−'}${cr(Math.abs(n))} saved`)})});
+$('#sform').addEventListener('submit',e=>{e.preventDefault();
+  run(async()=>{await setSettings({...set,opening:num($('#s_open').value),days:Math.min(7,Math.max(1,num($('#s_days').value,5))),weekBonus:num($('#s_wb').value),cycle:Math.max(1,num($('#s_cy').value,4)),cycleBonus:num($('#s_cb').value),prevWeeks:Math.max(0,num($('#s_prev').value))});await reconcile();toast('Settings saved')})});
+$('#baseSave').addEventListener('click',()=>{const u=$('#base').value.trim();if(u&&!u.startsWith('https://')){toast('Link must start with https://');return}
+  run(async()=>{await setSettings({...set,baseUrl:u});toast('Link saved')})});
+$('#setupForm').addEventListener('submit',e=>{e.preventDefault();
+  const vs=[['v1',$('#u_v1').value.trim(),$('#u_c1').value],['v2',$('#u_v2').value.trim(),$('#u_c2').value]].filter(x=>x[1]).map(([id,name,c])=>({id,name,cost:Math.max(0,num(c))}));
+  const seed=$('#u_seed').checked;
+  run(async()=>{
+    await setSettings({opening:num($('#u_open').value,25),venues:vs,days:5,weekBonus:10,cycle:4,cycleBonus:20,prevWeeks:0,baseUrl:'',v:1});
+    if(seed){const v1=vs.find(v=>v.id==='v1'),v2=vs.find(v=>v.id==='v2');
+      if(v1)await putLog({id:'c-2026-12-07',type:'c',date:'2026-12-07',venueId:'v1',venueName:v1.name,cost:v1.cost});
+      if(v2)await putLog({id:'c-2026-12-08',type:'c',date:'2026-12-08',venueId:'v2',venueName:v2.name,cost:v2.cost});
+      await reconcile()}
+    fillSettings();toast('All set! Check in daily.');await processEvents()})});
+addEventListener('hashchange',handleHash);
+
+const d0=new Date();$('#today').textContent=`${DN[d0.getDay()]}, ${d0.getDate()} ${MON[d0.getMonth()]} ${d0.getFullYear()}`;
+function ready(){if(loaded)return;loaded=true;fillSettings();render();if(!hashDone){hashDone=true;handleHash()}}
+
+async function processEvents(){
+  if(!NATIVE||!set)return;
+  let evs=[];try{evs=JSON.parse(window.Android.takeEvents()||'[]')}catch(e){}
+  if(!evs.length)return;
+  for(const ev of evs.sort((a,b)=>a.ts-b.ts)){
+    const d=new Date(ev.ts),date=ymd(d),time=pad(d.getHours())+':'+pad(d.getMinutes()),t=slug(ev.text).slice(0,200);
+    set={...set,lastLw:{t,at:fmt(date)+' '+time}};
+    if(RX_SKIP.test(t))continue;
+    if(RX_OUT.test(t)){await checkout(date,time);continue}
+    if(RX_IN.test(t)){const v=matchVenue(t);if(v)await checkin(date,v.id,time);else{tab='home';cdate=date;selVenue=null;toast('Letswork check-in at an unknown venue. Select it below.')}}
+  }
+  await setSettings(set);
+}
+window.onNative=()=>{if(loaded&&set)run(processEvents)};
+async function init(){
+  if(NATIVE){
+    store={db:false,native:true};
+    try{const j=JSON.parse(window.Android.load()||'null');if(j){set=j.set;log=j.log||[]}}catch(e){}
+    ready();if(set)run(processEvents);return;
+  }
+  let db=null,uid=null;
+  try{if(window.claude&&typeof claude.use==='function'){
+    db=await Promise.race([claude.use('db'),new Promise(r=>setTimeout(()=>r(null),15000))]);
+    if(db){const u=await claude.use('user');uid=u?await u.id():null}}}catch(e){db=null}
+  if(db&&uid){
+    store={db:true,sRef:db.collection('data/users/'+uid).doc('settings'),lCol:db.collection('data/users/'+uid+'/lists/log')};
+    const fail=m=>{$('#loading').textContent=m};
+    const timer=setTimeout(()=>{if(!loaded)fail('Could not load data. Check your connection and reopen the page.')},10000);
+    let gotS=false,gotL=false;
+    store.sRef.onSnapshot(sn=>{if(!sn.exists&&sn.metadata&&sn.metadata.fromCache)return;gotS=true;set=sn.exists?{...sn.data(),venues:[...(sn.data().venues||[])]}:null;
+      if(gotL){clearTimeout(timer);loaded?render():ready()}},err=>{clearTimeout(timer);fail('Load error: '+(err&&err.message))});
+    store.lCol.onSnapshot(sn=>{gotL=true;log=sn.docs.map(d=>{const x=d.data();return{...x,id:x.id||d.id}});
+      if(gotS){clearTimeout(timer);loaded?render():ready()}},err=>{clearTimeout(timer);fail('Load error: '+(err&&err.message))});
+  }else{
+    store={db:false};
+    try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){set=j.set;log=j.log||[]}}catch(e){}
+    $('#mode').hidden=false;ready();
+  }
+}
+init();
+}
+</script>
+</body>
+</html>
